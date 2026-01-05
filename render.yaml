@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: rolecraft-api
+    runtime: node
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: CLOUDINARY_UPLOAD_FOLDER
+        value: "rolecraft"
+      - key: GROK_API_KEY
+        sync: false
+      - key: WEB_ORIGIN
+        value: "https://rolecraft-app.netlify.app"
+      - key: AI_PROVIDER
+        value: "grok"
+    healthCheckPath: /health

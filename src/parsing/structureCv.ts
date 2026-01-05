@@ -1,0 +1,118 @@
+export type StructuredCv = {
+  rawText: string;
+  sections: {
+    summary?: string;
+    experience?: string;
+    skills?: string;
+    education?: string;
+  };
+};
+
+function findSection(text: string, headings: string[]): string | undefined {
+  const lower = text.toLowerCase();
+  
+  // First try to find headings with newline prefix
+  let indices = headings
+    .flatMap(h => {
+      // Try different heading patterns
+      const patterns = [
+        `\n${h.toLowerCase()}`, // Standard newline prefix
+        `\n${h.toLowerCase()}:`, // With colon
+        `\n${h.toLowerCase()} `, // With space
+        `\n${h.toLowerCase()}\n`, // With newline after
+        ` ${h.toLowerCase()} `, // With spaces around (for centered headings)
+        `\t${h.toLowerCase()}` // With tab prefix
+      ];
+      
+      return patterns.flatMap(pattern => {
+        const i = lower.indexOf(pattern);
+        return i >= 0 ? [{ h, i }] : [];
+      });
+    })
+    .sort((a, b) => a.i - b.i);
+  
+  // If no matches with newline prefix, try without prefix (for headings at start of document)
+  if (indices.length === 0) {
+    indices = headings
+      .map(h => ({ h, i: lower.indexOf(h.toLowerCase()) }))
+      .filter(x => x.i >= 0 && x.i < 200) // Only consider matches near the start
+      .sort((a, b) => a.i - b.i);
+  }
+
+  if (indices.length === 0) return undefined;
+
+  const first = indices[0];
+  if (!first) return undefined;
+
+  const start = first.i;
+  
+  // Find the end of the heading line
+  const afterHeading = text.indexOf("\n", start + 1);
+  const sectionStart = afterHeading >= 0 ? afterHeading + 1 : start + first.h.length + 1;
+
+  // Find the next section heading
+  const potentialNextHeadings = [
+    ...headings,
+    "references", "interests", "languages", "projects", "publications", "awards", "certifications"
+  ];
+  
+  const nextHeadingIndex = potentialNextHeadings
+    .flatMap(h => {
+      // Try different patterns for next heading
+      const patterns = [`\n${h.toLowerCase()}`, `\n${h.toLowerCase()}:`, `\n${h.toLowerCase()} `];
+      return patterns.flatMap(pattern => {
+        const j = lower.indexOf(pattern, sectionStart);
+        return j >= 0 ? [j] : [];
+      });
+    })
+    .filter(j => j > start)
+    .sort((a, b) => a - b)[0];
+
+  const end = typeof nextHeadingIndex === "number" ? nextHeadingIndex : text.length;
+  const value = text.slice(sectionStart, end).trim();
+  return value.length ? value : undefined;
+}
+
+export function structureCv(rawText: string): StructuredCv {
+  const normalized = rawText.replace(/\r\n/g, "\n").replace(/\t/g, " ").replace(/[ ]{2,}/g, " ").trim();
+
+  const summary = findSection(normalized, ["summary", "profile", "professional summary", "about me", "objective", "personal statement"]);
+  const experience = findSection(normalized, ["experience", "work experience", "employment", "professional experience", "work history", "career", "positions"]);
+  const skills = findSection(normalized, ["skills", "technical skills", "technologies", "expertise", "competencies", "qualifications", "proficiencies"]);
+  const education = findSection(normalized, ["education", "academic", "certifications", "qualifications", "degrees", "training"]);
+
+  // If experience section is still not found, try to extract it from the raw text
+  let extractedExperience = experience;
+  if (!extractedExperience) {
+    // Look for common experience patterns
+    const experiencePatterns = [
+      /(?:20\d{2}|19\d{2})\s*[-–—]\s*(?:20\d{2}|19\d{2}|present|current)/gi, // Date ranges
+      /(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{4}/gi, // Month year patterns
+    ];
+    
+    for (const pattern of experiencePatterns) {
+      if (pattern.test(normalized)) {
+        // If we find date patterns, extract a reasonable chunk of text around them
+        const matches = normalized.match(pattern);
+        if (matches && matches.length > 0) {
+          // Find the first match and extract text around it
+          const firstMatchIndex = normalized.indexOf(matches[0]);
+          const startIndex = Math.max(0, firstMatchIndex - 200);
+          const endIndex = Math.min(normalized.length, firstMatchIndex + 1000);
+          extractedExperience = normalized.substring(startIndex, endIndex);
+          break;
+        }
+      }
+    }
+  }
+
+  return {
+    rawText: normalized,
+    sections: {
+      summary,
+      experience: extractedExperience,
+      skills,
+      education,
+    },
+  };
+}
