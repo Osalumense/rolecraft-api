@@ -1,9 +1,9 @@
 import { Elysia, t } from "elysia";
-import type { Env } from "../env";
+
 import { requireAuth } from "../auth/requireAuth";
 import { prisma } from "../db/prisma";
 
-export function cvManagementRoutes(env: Env) {
+export function cvManagementRoutes() {
   return new Elysia({ prefix: "/cv-management" })
     // Get all CVs for the current user
     .get(
@@ -11,7 +11,7 @@ export function cvManagementRoutes(env: Env) {
       async ({ request, set }) => {
         let auth: { userId: string };
         try {
-          auth = requireAuth(env, request.headers.get("authorization"));
+          auth = requireAuth(request.headers.get("authorization"));
         } catch {
           set.status = 401;
           return { error: "Unauthorized" };
@@ -38,7 +38,7 @@ export function cvManagementRoutes(env: Env) {
       async ({ request, params, set }) => {
         let auth: { userId: string };
         try {
-          auth = requireAuth(env, request.headers.get("authorization"));
+          auth = requireAuth(request.headers.get("authorization"));
         } catch {
           set.status = 401;
           return { error: "Unauthorized" };
@@ -85,7 +85,7 @@ export function cvManagementRoutes(env: Env) {
       async ({ request, set }) => {
         let auth: { userId: string };
         try {
-          auth = requireAuth(env, request.headers.get("authorization"));
+          auth = requireAuth(request.headers.get("authorization"));
         } catch {
           set.status = 401;
           return { error: "Unauthorized" };
@@ -158,7 +158,7 @@ export function cvManagementRoutes(env: Env) {
       async ({ request, params, set }) => {
         let auth: { userId: string };
         try {
-          auth = requireAuth(env, request.headers.get("authorization"));
+          auth = requireAuth(request.headers.get("authorization"));
         } catch {
           set.status = 401;
           return { error: "Unauthorized" };

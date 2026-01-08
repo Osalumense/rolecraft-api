@@ -1,5 +1,13 @@
 export type StructuredCv = {
   rawText: string;
+  personalInfo: {
+    name?: string;
+    email?: string;
+    phone?: string;
+    location?: string;
+    linkedin?: string;
+    github?: string;
+  };
   sections: {
     summary?: string;
     experience?: string;
@@ -7,6 +15,68 @@ export type StructuredCv = {
     education?: string;
   };
 };
+
+function extractPersonalInfo(text: string): StructuredCv["personalInfo"] {
+  const info: StructuredCv["personalInfo"] = {};
+  
+  // Extract email
+  const emailMatch = text.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
+  if (emailMatch) {
+    info.email = emailMatch[0];
+  }
+  
+  // Extract phone (various formats including international)
+  const phoneMatch = text.match(/\+?\d{1,3}[-.\s]?\d{2,4}[-.\s]?\d{3,4}[-.\s]?\d{2,4}/);
+  if (phoneMatch) {
+    info.phone = phoneMatch[0].trim();
+  }
+  
+  // Extract LinkedIn - handle various formats
+  const linkedinMatch = text.match(/(?:linkedin\.com\/in\/|linkedin:\s*|LinkedIn\s*)([a-zA-Z0-9-]+)/i);
+  if (linkedinMatch && linkedinMatch[1] && linkedinMatch[1].toLowerCase() !== 'linkedin') {
+    info.linkedin = linkedinMatch[1];
+  }
+  
+  // Extract GitHub - handle URL formats only (not just "GitHub" word)
+  const githubMatch = text.match(/github\.com\/([a-zA-Z0-9-]+)/i);
+  if (githubMatch && githubMatch[1]) {
+    info.github = githubMatch[1];
+  }
+  
+  // Extract location first - look for city/country patterns
+  const locationPatterns = [
+    /([A-Z][a-z]+,\s*[A-Z][a-z]+)\s*\.?\s*\|\|/,  // "Paris, France. ||" format
+    /(?:location|address|based in|residing in)[:\s]+([A-Za-z\s,]+)/i,
+  ];
+  for (const pattern of locationPatterns) {
+    const match = text.match(pattern);
+    if (match && match[1]) {
+      info.location = match[1].trim().replace(/\.$/, '');
+      break;
+    }
+  }
+  
+  // Extract name - usually at the very beginning of the CV
+  // Handle formats like "STEPHEN AKUGBE Paris, France. ||" or just "Stephen Akugbe"
+  const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
+  const firstLine = lines[0];
+  if (firstLine) {
+    // Remove location from the first line if present
+    let namePart = firstLine;
+    if (info.location) {
+      namePart = firstLine.replace(info.location, '').replace(/\s*\.\s*\|\|.*$/, '').trim();
+    }
+    // Extract name: typically 2-3 words, all caps or title case
+    const nameMatch = namePart.match(/^([A-Z][A-Za-z]+(?:\s+[A-Z][A-Za-z]+){1,2})/);
+    if (nameMatch && nameMatch[1]) {
+      info.name = nameMatch[1];
+    } else if (/^[A-Za-z\s.'-]{2,40}$/.test(namePart) && !namePart.includes('@')) {
+      info.name = namePart;
+    }
+  }
+  
+  return info;
+}
 
 function findSection(text: string, headings: string[]): string | undefined {
   const lower = text.toLowerCase();
@@ -108,6 +178,7 @@ export function structureCv(rawText: string): StructuredCv {
 
   return {
     rawText: normalized,
+    personalInfo: extractPersonalInfo(normalized),
     sections: {
       summary,
       experience: extractedExperience,

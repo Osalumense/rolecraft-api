@@ -1,18 +1,21 @@
+import { config } from "../config";
 import { Elysia } from "elysia";
-import type { Env } from "../env";
+
 import { requireAuth } from "../auth/requireAuth";
 import { prisma } from "../db/prisma";
 import { v2 as cloudinary } from "cloudinary";
 import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
+import { structureCv } from "../parsing/structureCv";
+import { extractTextFromBuffer } from "../parsing/extractText";
 
-export function directCvUploadRoutes(env: Env) {
+export function directCvUploadRoutes() {
   // Configure Cloudinary
   cloudinary.config({
-    cloud_name: env.CLOUDINARY_CLOUD_NAME,
-    api_key: env.CLOUDINARY_API_KEY,
-    api_secret: env.CLOUDINARY_API_SECRET,
+    cloud_name: config.cloudinary.cloudName,
+    api_key: config.cloudinary.apiKey,
+    api_secret: config.cloudinary.apiSecret,
   });
 
   return new Elysia({ prefix: "/direct-cv-upload" })
@@ -22,7 +25,7 @@ export function directCvUploadRoutes(env: Env) {
       // Check authentication
       let auth: { userId: string };
       try {
-        auth = requireAuth(env, request.headers.get("authorization"));
+        auth = requireAuth(request.headers.get("authorization"));
         console.log("[DEBUG] Authentication successful");
       } catch (error) {
         console.log("[DEBUG] Authentication failed:", error);
@@ -51,26 +54,40 @@ export function directCvUploadRoutes(env: Env) {
         
         // Use signed upload
         const uploadResult = await cloudinary.uploader.upload(tempFilePath, {
-          folder: env.CLOUDINARY_UPLOAD_FOLDER || "rolecraft/cvs",
+          folder: config.cloudinary.uploadFolder || "rolecraft/cvs",
           resource_type: "raw",
+          access_mode: "public",
         });
         
         console.log("[DEBUG] Upload successful:", uploadResult.secure_url);
         
+        // Parse the CV while we still have the local file
+        console.log("[DEBUG] Parsing CV from local file...");
+        let structuredData: ReturnType<typeof structureCv> | undefined = undefined;
+        try {
+          const extracted = await extractTextFromBuffer(buffer, "pdf");
+          structuredData = structureCv(extracted.text);
+          console.log("[DEBUG] CV parsed successfully, experience found:", !!structuredData.sections.experience);
+        } catch (parseError) {
+          console.error("[DEBUG] CV parsing error:", parseError);
+        }
+        
         // Clean up the temporary file
         fs.unlinkSync(tempFilePath);
         
-        // Save to database
+        // Save to database with structured data
         const cv = await prisma.cV.create({
           data: {
             userId: auth.userId,
             originalFileUrl: uploadResult.secure_url,
             originalFileId: uploadResult.public_id,
+            structuredData: structuredData,
           },
           select: {
             id: true,
             originalFileUrl: true,
             originalFileId: true,
+            structuredData: true,
             createdAt: true,
           },
         });

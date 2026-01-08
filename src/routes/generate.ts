@@ -1,17 +1,16 @@
 import { Elysia, t } from "elysia";
-import type { Env } from "../env";
 import { requireAuth } from "../auth/requireAuth";
 import { prisma } from "../db/prisma";
 import { createLLMProvider } from "../llm/provider";
 
-export function generateRoutes(env: Env) {
+export function generateRoutes() {
   return new Elysia({ prefix: "/generate" })
     .post(
       "/rewrite",
       async ({ request, body, set }) => {
         let auth: { userId: string };
         try {
-          auth = requireAuth(env, request.headers.get("authorization"));
+          auth = requireAuth(request.headers.get("authorization"));
         } catch {
           set.status = 401;
           return { error: "Unauthorized" };
@@ -53,8 +52,9 @@ export function generateRoutes(env: Env) {
         }
 
         try {
-          const provider = createLLMProvider(env.AI_PROVIDER || "grok");
+          const provider = createLLMProvider();
           const result = await provider.generateRewrite({
+            personalInfo: structured?.personalInfo,
             cvBullets: bullets,
             jobDescription: jobAnalysis.jobText,
             targetKeywords: (jobAnalysis.keywords as string[]) || [],
@@ -91,7 +91,7 @@ export function generateRoutes(env: Env) {
       async ({ request, body, set }) => {
         let auth: { userId: string };
         try {
-          auth = requireAuth(env, request.headers.get("authorization"));
+          auth = requireAuth(request.headers.get("authorization"));
         } catch {
           set.status = 401;
           return { error: "Unauthorized" };
@@ -134,8 +134,9 @@ export function generateRoutes(env: Env) {
         }
 
         try {
-          const provider = createLLMProvider(env.AI_PROVIDER || "grok");
+          const provider = createLLMProvider();
           const result = await provider.generateCoverLetter({
+            personalInfo: structured?.personalInfo,
             cvSummary: summary,
             cvExperience: experience,
             jobDescription: jobAnalysis.jobText,

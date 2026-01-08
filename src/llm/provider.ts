@@ -1,9 +1,12 @@
+import { config } from "../config";
+
 export interface LLMProvider {
   generateRewrite(params: RewriteParams): Promise<RewriteResult>;
   generateCoverLetter(params: CoverLetterParams): Promise<CoverLetterResult>;
 }
 
 export interface RewriteParams {
+  personalInfo?: PersonalInfo;
   cvBullets: string[];
   jobDescription: string;
   targetKeywords: string[];
@@ -15,7 +18,17 @@ export interface RewriteResult {
   error?: string;
 }
 
+export interface PersonalInfo {
+  name?: string;
+  email?: string;
+  phone?: string;
+  location?: string;
+  linkedin?: string;
+  github?: string;
+}
+
 export interface CoverLetterParams {
+  personalInfo?: PersonalInfo;
   cvSummary?: string;
   cvExperience?: string;
   jobDescription: string;
@@ -28,24 +41,28 @@ export interface CoverLetterResult {
   error?: string;
 }
 
-export function createLLMProvider(type: string): LLMProvider {
-  switch (type.toLowerCase()) {
+export function createLLMProvider(type?: string): LLMProvider {
+  const provider = type || config.llm.provider;
+  switch (provider.toLowerCase()) {
     case "grok":
       return new GrokProvider();
     default:
-      throw new Error(`Unsupported LLM provider: ${type}`);
+      throw new Error(`Unsupported LLM provider: ${provider}`);
   }
 }
 
 class GrokProvider implements LLMProvider {
   private apiKey: string;
+  private apiUrl: string;
+  private model: string;
 
   constructor() {
-    const apiKey = process.env.GROK_API_KEY;
-    if (!apiKey) {
-      throw new Error("GROK_API_KEY is not set");
+    if (!config.llm.apiKey) {
+      throw new Error("LLM_API_KEY is not set");
     }
-    this.apiKey = apiKey;
+    this.apiKey = config.llm.apiKey;
+    this.apiUrl = config.llm.apiUrl;
+    this.model = config.llm.model;
   }
 
   async generateRewrite(params: RewriteParams): Promise<RewriteResult> {
@@ -107,40 +124,82 @@ FORMAT YOUR RESPONSE AS JSON:
   }
 
   private createCoverLetterPrompt(params: CoverLetterParams): string {
-    return `
-You are a professional cover letter writer helping a job applicant create a compelling cover letter.
+    const personalInfoSection = params.personalInfo ? `
+APPLICANT DETAILS (use these exact details):
+- Name: ${params.personalInfo.name || "Not provided"}
+- Email: ${params.personalInfo.email || "Not provided"}
+- Phone: ${params.personalInfo.phone || "Not provided"}
+- Location: ${params.personalInfo.location || "Not provided"}
+${params.personalInfo.linkedin ? `- LinkedIn: linkedin.com/in/${params.personalInfo.linkedin}` : ""}
+${params.personalInfo.github ? `- GitHub: github.com/${params.personalInfo.github}` : ""}
+` : "";
 
-IMPORTANT CONSTRAINTS:
-1. DO NOT invent skills, experiences, or qualifications that are not mentioned in the CV summary or experience.
-2. DO NOT make specific claims about past work that cannot be inferred from the provided CV information.
-3. DO create a professional, well-structured cover letter that highlights relevant experience for the job.
-4. Keep the letter concise (300-400 words) and focused on the most relevant qualifications.
+    return `
+You are an expert career coach and ATS optimization specialist. Write a compelling, modern cover letter that will pass ATS screening and impress hiring managers.
+
+## CRITICAL REQUIREMENTS:
+
+### ATS OPTIMIZATION:
+- Naturally incorporate EXACT keywords and phrases from the job description
+- Mirror the job's technical terms (e.g., if JD says "Laravel", use "Laravel" not "PHP framework")
+- Include specific technologies, methodologies, and skills mentioned in the JD
+- Use industry-standard terminology that ATS systems recognize
+
+### WRITING STYLE - AVOID THESE CLICHÉS:
+❌ "I am excited to apply..."
+❌ "I am writing to express my interest..."
+❌ "I believe I would be a great fit..."
+❌ "I am confident that..."
+❌ Generic openings about the company's mission
+❌ Overly formal or stiff language
+
+### WRITING STYLE - DO THIS INSTEAD:
+✅ Open with a HOOK - a specific achievement, metric, or unique value proposition
+✅ Lead with IMPACT - quantified results from past work (%, numbers, scale)
+✅ Show don't tell - demonstrate skills through concrete examples
+✅ Match the company's tone (startup = conversational, enterprise = professional)
+✅ Create a narrative arc: Hook → Relevant Experience → Why This Role → Call to Action
+✅ Be specific about what you'll bring to THIS role, not generic capabilities
+
+### STRUCTURE (3-4 paragraphs, 250-350 words):
+1. **HOOK PARAGRAPH**: Start with your strongest, most relevant achievement with metrics. Connect it directly to what the role needs.
+2. **VALUE PARAGRAPH**: 2-3 specific examples from your experience that directly address the JD requirements. Use numbers and outcomes.
+3. **FIT PARAGRAPH**: Why this specific role/company interests you AND what unique perspective you bring. Be specific, not generic.
+4. **CLOSING**: Confident but not arrogant. Specific next step. Include contact info naturally.
+
+### CONSTRAINTS:
+- Only reference skills/experience actually present in the CV
+- Use the applicant's real name and contact details
+- No placeholders like [Company Name] or [Date] - write it ready to send
+- If company name unknown, address to "Hiring Manager" or the team
+
+${personalInfoSection}
 
 ${params.cvSummary ? `CV SUMMARY:\n${params.cvSummary}` : ""}
 
-${params.cvExperience ? `CV EXPERIENCE HIGHLIGHTS:\n${params.cvExperience}` : ""}
+${params.cvExperience ? `CV EXPERIENCE:\n${params.cvExperience}` : ""}
 
-JOB DESCRIPTION:
+JOB DESCRIPTION (extract keywords and requirements from this):
 ${params.jobDescription}
 
 ${params.companyName ? `COMPANY: ${params.companyName}` : ""}
 
-${params.userNotes ? `ADDITIONAL NOTES:\n${params.userNotes}` : ""}
+${params.userNotes ? `ADDITIONAL NOTES FROM APPLICANT:\n${params.userNotes}` : ""}
 
-FORMAT YOUR RESPONSE AS A COMPLETE COVER LETTER, ready to be used by the applicant.
+Write the cover letter now. Make it compelling, keyword-rich, and ready to send.
 `;
   }
 
   private async callGrokAPI(prompt: string): Promise<string> {
     try {
-      const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      const response = await fetch(this.apiUrl, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${this.apiKey}`,
         },
         body: JSON.stringify({
-          model: "mixtral-8x7b-32768",
+          model: this.model,
           messages: [{ role: "user", content: prompt }],
           temperature: 0.3,
           max_tokens: 2048,

@@ -2,9 +2,8 @@ import { Elysia, t } from "elysia";
 import { prisma } from "../db/prisma";
 import { hashPassword, verifyPassword } from "../auth/password";
 import { signAccessToken } from "../auth/jwt";
-import type { Env } from "../env";
 
-export function authRoutes(env: Env) {
+export function authRoutes() {
   return new Elysia({ prefix: "/auth" })
     .post(
       "/register",
@@ -27,7 +26,7 @@ export function authRoutes(env: Env) {
           select: { id: true, email: true, createdAt: true },
         });
 
-        const token = signAccessToken(env, { userId: user.id });
+        const token = signAccessToken({ userId: user.id });
         return { token, user };
       },
       {
@@ -85,7 +84,7 @@ export function authRoutes(env: Env) {
           return { error: "Invalid credentials" };
         }
 
-        const token = signAccessToken(env, { userId: user.id });
+        const token = signAccessToken({ userId: user.id });
         return {
           token,
           user: { id: user.id, email: user.email, createdAt: user.createdAt },

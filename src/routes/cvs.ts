@@ -1,5 +1,5 @@
 import { Elysia, t } from "elysia";
-import type { Env } from "../env";
+
 import { requireAuth } from "../auth/requireAuth";
 import { prisma } from "../db/prisma";
 import crypto from "node:crypto";
@@ -10,13 +10,13 @@ function cloudinarySign(apiSecret: string, params: Record<string, string | numbe
   return crypto.createHash("sha1").update(toSign + apiSecret).digest("hex");
 }
 
-export function cvsRoutes(env: Env) {
+export function cvsRoutes() {
   return new Elysia({ prefix: "/cvs" })
     .post(
       "/sign",
       ({ request, set }) => {
         try {
-          requireAuth(env, request.headers.get("authorization"));
+          requireAuth(request.headers.get("authorization"));
         } catch {
           set.status = 401;
           return { error: "Unauthorized" };
@@ -58,7 +58,7 @@ export function cvsRoutes(env: Env) {
       async ({ request, body, set }) => {
         let auth: { userId: string };
         try {
-          auth = requireAuth(env, request.headers.get("authorization"));
+          auth = requireAuth(request.headers.get("authorization"));
         } catch {
           set.status = 401;
           return { error: "Unauthorized" };

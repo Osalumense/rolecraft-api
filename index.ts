@@ -1,8 +1,8 @@
 import { createServer } from "./src/server";
 
-const { app, env } = createServer();
+const { app, config } = createServer();
 
-app.listen(env.PORT);
+app.listen(config.server.port);
 
 // eslint-disable-next-line no-console
-console.log(`rolecraft-api listening on http://localhost:${env.PORT}`);
+console.log(`rolecraft-api listening on http://localhost:${config.server.port}`);

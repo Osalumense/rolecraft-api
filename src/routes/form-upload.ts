@@ -1,5 +1,6 @@
+import { config } from "../config";
 import { Elysia } from "elysia";
-import type { Env } from "../env";
+
 import { requireAuth } from "../auth/requireAuth";
 import { prisma } from "../db/prisma";
 import { v2 as cloudinary } from "cloudinary";
@@ -7,12 +8,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 
-export function formUploadRoutes(env: Env) {
+export function formUploadRoutes() {
   // Configure Cloudinary
   cloudinary.config({
-    cloud_name: env.CLOUDINARY_CLOUD_NAME,
-    api_key: env.CLOUDINARY_API_KEY,
-    api_secret: env.CLOUDINARY_API_SECRET,
+    cloud_name: config.cloudinary.cloudName,
+    api_key: config.cloudinary.apiKey,
+    api_secret: config.cloudinary.apiSecret,
   });
 
   return new Elysia({ prefix: "/form-upload" })
@@ -22,7 +23,7 @@ export function formUploadRoutes(env: Env) {
       // Check authentication
       let auth: { userId: string };
       try {
-        auth = requireAuth(env, request.headers.get("authorization"));
+        auth = requireAuth(request.headers.get("authorization"));
         console.log("[DEBUG] Authentication successful");
       } catch (error) {
         console.log("[DEBUG] Authentication failed:", error);
@@ -50,15 +51,15 @@ export function formUploadRoutes(env: Env) {
         console.log("[DEBUG] Uploading to Cloudinary...");
         const timestamp = Math.round(new Date().getTime() / 1000);
         const uploadResult = await cloudinary.uploader.upload(tempFilePath, {
-          folder: env.CLOUDINARY_UPLOAD_FOLDER || "rolecraft/cvs",
+          folder: config.cloudinary.uploadFolder || "rolecraft/cvs",
           resource_type: "raw", // Use raw instead of auto for PDF files
-          api_key: env.CLOUDINARY_API_KEY,
+          api_key: config.cloudinary.apiKey,
           timestamp: timestamp,
           signature: cloudinary.utils.api_sign_request({
             timestamp: timestamp,
-            folder: env.CLOUDINARY_UPLOAD_FOLDER || "rolecraft/cvs",
+            folder: config.cloudinary.uploadFolder || "rolecraft/cvs",
             resource_type: "raw"
-          }, env.CLOUDINARY_API_SECRET)
+          }, config.cloudinary.apiSecret)
         });
         console.log("[DEBUG] Upload result:", uploadResult);
         

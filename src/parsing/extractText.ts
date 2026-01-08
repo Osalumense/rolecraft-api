@@ -1,8 +1,19 @@
-// Using dynamic import for ESM compatibility
-import { createRequire } from 'module';
-const require = createRequire(import.meta.url);
-const pdf = require('pdf-parse');
+import * as pdfjsLib from "pdfjs-dist/legacy/build/pdf.mjs";
 import mammoth from "mammoth";
+import { v2 as cloudinary } from "cloudinary";
+
+async function extractPdfText(buffer: Buffer): Promise<string> {
+  const data = new Uint8Array(buffer);
+  const doc = await pdfjsLib.getDocument({ data }).promise;
+  let text = "";
+  for (let i = 1; i <= doc.numPages; i++) {
+    const page = await doc.getPage(i);
+    const content = await page.getTextContent();
+    const pageText = content.items.map((item: any) => item.str).join(" ");
+    text += pageText + "\n";
+  }
+  return text;
+}
 
 export type ExtractedText = {
   text: string;
@@ -29,28 +40,66 @@ export async function extractTextFromUrl(url: string): Promise<ExtractedText> {
       if (ext === 'txt') {
         return { text: buf.toString('utf-8'), mime: 'text/plain' };
       } else if (ext === 'pdf') {
-        const result = await pdf(buf);
-        return { text: result.text ?? "", mime: "application/pdf" };
+        const text = await extractPdfText(buf);
+        return { text, mime: "application/pdf" };
       } else if (ext === 'docx' || ext === 'doc') {
         const result = await mammoth.extractRawText({ buffer: buf });
         return { text: result.value ?? "", mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" };
       }
-    } catch (error) {
+    } catch (error: unknown) {
       console.error('Error reading local file:', error);
-      throw new Error(`Failed to read local file: ${error.message}`);
+      throw new Error(`Failed to read local file: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
   
-  // Handle regular URLs with retry logic for Cloudinary
+  // For Cloudinary URLs, download using authenticated API
+  if (url.includes('res.cloudinary.com')) {
+    const match = url.match(/\/raw\/upload\/(?:v\d+\/)?(.+)$/);
+    if (match && match[1]) {
+      const publicId = match[1];
+      console.log("[DEBUG] Downloading from Cloudinary, public_id:", publicId);
+      try {
+        // Use cloudinary.utils.private_download_url for authenticated download
+        const downloadUrl = cloudinary.utils.private_download_url(publicId, "pdf", {
+          resource_type: "raw",
+          expires_at: Math.floor(Date.now() / 1000) + 3600,
+        });
+        console.log("[DEBUG] Private download URL:", downloadUrl);
+        
+        const res = await fetch(downloadUrl);
+        console.log("[DEBUG] Download response status:", res.status);
+        
+        if (res.ok) {
+          const buf = Buffer.from(await res.arrayBuffer());
+          const ext = getExtensionFromUrl(url);
+          
+          if (ext === "pdf") {
+            const text = await extractPdfText(buf);
+            return { text, mime: "application/pdf" };
+          }
+          if (ext === "docx" || ext === "doc") {
+            const result = await mammoth.extractRawText({ buffer: buf });
+            return { text: result.value ?? "", mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" };
+          }
+        }
+      } catch (err) {
+        console.log("[DEBUG] Cloudinary download error:", err);
+      }
+    }
+  }
+  
+  // Fallback to direct URL fetch
+  let fetchUrl = url;
+  
+  // Handle regular URLs with retry logic
   let retries = 3;
   let res;
   let lastError;
   
   while (retries > 0) {
     try {
-      res = await fetch(url, {
+      res = await fetch(fetchUrl, {
         headers: {
-          // Add headers that might help with Cloudinary authentication
           'User-Agent': 'RoleCraft-API/1.0',
           'Accept': '*/*'
         }
@@ -60,9 +109,9 @@ export async function extractTextFromUrl(url: string): Promise<ExtractedText> {
       
       lastError = `Failed to fetch CV file (${res.status})`;
       retries--;
-      await new Promise(resolve => setTimeout(resolve, 1000)); // Wait 1 second before retrying
-    } catch (error) {
-      lastError = error.message;
+      await new Promise(resolve => setTimeout(resolve, 1000));
+    } catch (error: unknown) {
+      lastError = error instanceof Error ? error.message : String(error);
       retries--;
       await new Promise(resolve => setTimeout(resolve, 1000));
     }
@@ -78,8 +127,8 @@ export async function extractTextFromUrl(url: string): Promise<ExtractedText> {
   const ext = getExtensionFromUrl(url);
 
   if (mime.includes("pdf") || ext === "pdf") {
-    const result = await pdf(buf);
-    return { text: result.text ?? "", mime: "application/pdf" };
+    const text = await extractPdfText(buf);
+    return { text, mime: "application/pdf" };
   }
 
   if (
@@ -92,5 +141,25 @@ export async function extractTextFromUrl(url: string): Promise<ExtractedText> {
     return { text: result.value ?? "", mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" };
   }
 
+  throw new Error("Unsupported CV format. Please upload PDF or DOCX.");
+}
+
+export async function extractTextFromBuffer(buffer: Buffer, extension: string): Promise<ExtractedText> {
+  const ext = extension.toLowerCase().replace('.', '');
+  
+  if (ext === 'pdf') {
+    const text = await extractPdfText(buffer);
+    return { text, mime: "application/pdf" };
+  }
+  
+  if (ext === 'docx' || ext === 'doc') {
+    const result = await mammoth.extractRawText({ buffer });
+    return { text: result.value ?? "", mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" };
+  }
+  
+  if (ext === 'txt') {
+    return { text: buffer.toString('utf-8'), mime: 'text/plain' };
+  }
+  
   throw new Error("Unsupported CV format. Please upload PDF or DOCX.");
 }

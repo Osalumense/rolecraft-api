@@ -2,7 +2,7 @@ import "dotenv/config";
 import { Elysia } from "elysia";
 import { cors } from "@elysiajs/cors";
 import { swagger } from "@elysiajs/swagger";
-import { getEnv } from "./env";
+import { config } from "./config";
 import { authRoutes } from "./routes/auth";
 import { cvsRoutes } from "./routes/cvs";
 import { cvParseRoutes } from "./routes/cvParse";
@@ -21,12 +21,10 @@ import { cvsUpdateRoutes } from "./routes/cvs-update";
 import { cvManagementRoutes } from "./routes/cv-management";
 
 export function createServer() {
-  const env = getEnv();
-
   const app = new Elysia()
     .use(
       cors({
-        origin: ["http://localhost:3020", "http://localhost:3030", env.WEB_ORIGIN].filter(Boolean),
+        origin: ["http://localhost:3020", "http://localhost:3030", config.server.webOrigin].filter(Boolean),
         credentials: true,
         allowedHeaders: ["Content-Type", "Authorization"],
         methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
@@ -75,22 +73,22 @@ export function createServer() {
       return { error: message };
     })
     .get("/health", () => ({ ok: true }))
-    .use(authRoutes(env))
-    .use(cvsRoutes(env))
-    .use(cvParseRoutes(env))
-    .use(exportRoutes(env))
-    .use(generateRoutes(env))
-    .use(jobsRoutes(env))
-    .use(meRoutes(env))
-    .use(directUploadRoutes(env))
-    .use(base64UploadRoutes(env))
-    .use(fileUploadRoutes(env))
-    .use(simpleUploadRoutes(env))
-    .use(multipartUploadRoutes(env))
-    .use(formUploadRoutes(env))
-    .use(directCvUploadRoutes(env))
-    .use(cvsUpdateRoutes(env))
-    .use(cvManagementRoutes(env));
+    .use(authRoutes())
+    .use(cvsRoutes())
+    .use(cvParseRoutes())
+    .use(exportRoutes())
+    .use(generateRoutes())
+    .use(jobsRoutes())
+    .use(meRoutes())
+    .use(directUploadRoutes())
+    .use(base64UploadRoutes())
+    .use(fileUploadRoutes())
+    .use(simpleUploadRoutes())
+    .use(multipartUploadRoutes())
+    .use(formUploadRoutes())
+    .use(directCvUploadRoutes())
+    .use(cvsUpdateRoutes())
+    .use(cvManagementRoutes());
 
-  return { app, env };
+  return { app, config };
 }

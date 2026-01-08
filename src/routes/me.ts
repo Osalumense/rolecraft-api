@@ -1,13 +1,13 @@
 import { Elysia } from "elysia";
 import { prisma } from "../db/prisma";
-import type { Env } from "../env";
+
 import { requireAuth } from "../auth/requireAuth";
 
-export function meRoutes(env: Env) {
+export function meRoutes() {
   return new Elysia()
     .derive(({ request, set }) => {
       try {
-        const auth = requireAuth(env, request.headers.get("authorization"));
+        const auth = requireAuth(request.headers.get("authorization"));
         return { auth };
       } catch {
         set.status = 401;

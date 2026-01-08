@@ -1,16 +1,16 @@
 import { Elysia, t } from "elysia";
-import type { Env } from "../env";
+
 import { requireAuth } from "../auth/requireAuth";
 import { prisma } from "../db/prisma";
 import { analyzeJob, extractBulletsFromCvExperience, matchBulletsToJob } from "../analysis/jobAnalysis";
 
-export function jobsRoutes(env: Env) {
+export function jobsRoutes() {
   return new Elysia({ prefix: "/jobs" }).post(
     "/analyze",
     async ({ request, body, set }) => {
       let auth: { userId: string };
       try {
-        auth = requireAuth(env, request.headers.get("authorization"));
+        auth = requireAuth(request.headers.get("authorization"));
       } catch {
         set.status = 401;
         return { error: "Unauthorized" };

@@ -34,6 +34,7 @@
     "jsonwebtoken": "^9.0.3",
     "mammoth": "^1.11.0",
     "pdf-parse": "^2.4.5",
+    "pdfjs-dist": "^5.4.530",
     "zod": "^4.2.1"
   }
 }

@@ -1,5 +1,6 @@
+import { config } from "../config";
 import { Elysia } from "elysia";
-import type { Env } from "../env";
+
 import { requireAuth } from "../auth/requireAuth";
 import { prisma } from "../db/prisma";
 import { v2 as cloudinary } from "cloudinary";
@@ -7,12 +8,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 
-export function multipartUploadRoutes(env: Env) {
+export function multipartUploadRoutes() {
   // Configure Cloudinary
   cloudinary.config({
-    cloud_name: env.CLOUDINARY_CLOUD_NAME,
-    api_key: env.CLOUDINARY_API_KEY,
-    api_secret: env.CLOUDINARY_API_SECRET,
+    cloud_name: config.cloudinary.cloudName,
+    api_key: config.cloudinary.apiKey,
+    api_secret: config.cloudinary.apiSecret,
   });
 
   return new Elysia({ prefix: "/multipart-upload" })
@@ -22,7 +23,7 @@ export function multipartUploadRoutes(env: Env) {
       // Check authentication
       let auth: { userId: string };
       try {
-        auth = requireAuth(env, request.headers.get("authorization"));
+        auth = requireAuth(request.headers.get("authorization"));
         console.log("[DEBUG] Authentication successful");
       } catch (error) {
         console.log("[DEBUG] Authentication failed:", error);
@@ -60,8 +61,9 @@ export function multipartUploadRoutes(env: Env) {
         // Upload to Cloudinary
         console.log("[DEBUG] Uploading to Cloudinary...");
         const uploadResult = await cloudinary.uploader.upload(tempFilePath, {
-          folder: env.CLOUDINARY_UPLOAD_FOLDER || "rolecraft/cvs",
+          folder: config.cloudinary.uploadFolder || "rolecraft/cvs",
           resource_type: "auto",
+          access_mode: "public",
         });
         
         console.log("[DEBUG] Cloudinary upload successful:", uploadResult.secure_url);

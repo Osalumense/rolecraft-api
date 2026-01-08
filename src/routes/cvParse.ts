@@ -1,18 +1,18 @@
 import { Elysia, t } from "elysia";
-import type { Env } from "../env";
+
 import { requireAuth } from "../auth/requireAuth";
 import { prisma } from "../db/prisma";
 import { extractTextFromUrl } from "../parsing/extractText";
 import { structureCv } from "../parsing/structureCv";
 
-export function cvParseRoutes(env: Env) {
+export function cvParseRoutes() {
   return new Elysia({ prefix: "/cvs" })
     .get(
       "/:id",
       async ({ request, params, set }) => {
         let auth: { userId: string };
         try {
-          auth = requireAuth(env, request.headers.get("authorization"));
+          auth = requireAuth(request.headers.get("authorization"));
         } catch {
           set.status = 401;
           return { error: "Unauthorized" };
@@ -41,7 +41,7 @@ export function cvParseRoutes(env: Env) {
       async ({ request, params, set }) => {
         let auth: { userId: string };
         try {
-          auth = requireAuth(env, request.headers.get("authorization"));
+          auth = requireAuth(request.headers.get("authorization"));
         } catch {
           set.status = 401;
           return { error: "Unauthorized" };

@@ -1,17 +1,17 @@
 import { Elysia, t } from "elysia";
-import type { Env } from "../env";
+
 import { requireAuth } from "../auth/requireAuth";
 import { prisma } from "../db/prisma";
 import { getTemplate } from "../export/templates";
 
-export function exportRoutes(env: Env) {
+export function exportRoutes() {
   return new Elysia({ prefix: "/export" })
     .get(
       "/cv/:id",
       async ({ request, params, set }) => {
         let auth: { userId: string };
         try {
-          auth = requireAuth(env, request.headers.get("authorization"));
+          auth = requireAuth(request.headers.get("authorization"));
         } catch {
           set.status = 401;
           return { error: "Unauthorized" };
@@ -93,7 +93,7 @@ export function exportRoutes(env: Env) {
       async ({ request, params, set }) => {
         let auth: { userId: string };
         try {
-          auth = requireAuth(env, request.headers.get("authorization"));
+          auth = requireAuth(request.headers.get("authorization"));
         } catch {
           set.status = 401;
           return { error: "Unauthorized" };

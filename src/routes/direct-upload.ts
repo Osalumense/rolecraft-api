@@ -1,15 +1,16 @@
+import { config } from "../config";
 import { Elysia, t } from "elysia";
-import type { Env } from "../env";
+
 import { requireAuth } from "../auth/requireAuth";
 import { prisma } from "../db/prisma";
 import { v2 as cloudinary } from "cloudinary";
 
-export function directUploadRoutes(env: Env) {
+export function directUploadRoutes() {
   // Configure Cloudinary
   cloudinary.config({
-    cloud_name: env.CLOUDINARY_CLOUD_NAME,
-    api_key: env.CLOUDINARY_API_KEY,
-    api_secret: env.CLOUDINARY_API_SECRET,
+    cloud_name: config.cloudinary.cloudName,
+    api_key: config.cloudinary.apiKey,
+    api_secret: config.cloudinary.apiSecret,
   });
 
   return new Elysia({ prefix: "/direct-upload" })
@@ -18,7 +19,7 @@ export function directUploadRoutes(env: Env) {
       async ({ request, body, set }) => {
         let auth: { userId: string };
         try {
-          auth = requireAuth(env, request.headers.get("authorization"));
+          auth = requireAuth(request.headers.get("authorization"));
         } catch {
           set.status = 401;
           return { error: "Unauthorized" };
@@ -27,7 +28,7 @@ export function directUploadRoutes(env: Env) {
         try {
           // Upload to Cloudinary directly from the provided URL
           const uploadResult = await cloudinary.uploader.upload(body.fileUrl, {
-            folder: env.CLOUDINARY_UPLOAD_FOLDER || "rolecraft/cvs",
+            folder: config.cloudinary.uploadFolder || "rolecraft/cvs",
             resource_type: "auto",
           });
 
